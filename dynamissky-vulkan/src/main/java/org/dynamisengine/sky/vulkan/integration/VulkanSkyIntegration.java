@@ -11,6 +11,9 @@ import org.dynamisengine.sky.vulkan.VulkanSkyService;
 import org.dynamisengine.sky.vulkan.lut.CameraState;
 import org.dynamisengine.sky.vulkan.lut.GpuMemoryOps;
 import org.dynamisengine.sky.vulkan.lut.LwjglGpuMemoryOps;
+import org.dynamisengine.gpu.api.compute.GpuDevice;
+import org.dynamisengine.gpu.api.compute.GpuResourceLease;
+import org.dynamisengine.sky.vulkan.lut.DynamisGpuMemoryOps;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.dynamisengine.vectrix.core.Matrix4f;
@@ -25,6 +28,13 @@ public final class VulkanSkyIntegration {
     private VulkanSkyIntegration(VulkanSkyService skyService) {
         this.skyService = skyService;
     }
+
+    public static VulkanSkyIntegration create(GpuDevice renderer, long renderPass, long bindlessHeap, SkyConfig config) {
+        return create(renderer.interop().nativeDevice().device(), renderPass, new DynamisGpuMemoryOps(renderer), bindlessHeap, config);
+    }
+
+    /** Close this lease after the renderer signals completion of the draw. */
+    public GpuResourceLease retainForDraw() { return skyService.retainForDraw(); }
 
     public static VulkanSkyIntegration create(long device,
                                               long renderPass,

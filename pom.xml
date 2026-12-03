@@ -27,7 +27,7 @@
 
     <!-- Ecosystem versions -->
     <vectrix.version>2.0.0</vectrix.version>
-    <dynamisgpu.version>1.0.1</dynamisgpu.version>
+    <dynamisgpu.version>1.16.0</dynamisgpu.version>
 
     <!-- LWJGL -->
     <lwjgl.version>3.4.1</lwjgl.version>
