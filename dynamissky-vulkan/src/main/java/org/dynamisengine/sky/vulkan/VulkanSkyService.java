@@ -119,33 +119,38 @@ public final class VulkanSkyService implements SkyService {
 
     static VulkanSkyService create(long device, GpuMemoryOps memoryOps, SkyConfig config, SkyGpuBackendAdapter gpuBackendAdapter) {
         SkyLutResources luts = SkyLutResources.create(memoryOps);
-        var descriptorSets = org.dynamisengine.sky.vulkan.descriptor.SkyDescriptorSets.create(luts);
-        SkyBackgroundPass backgroundPass = SkyBackgroundPass.create(device, 0L, luts, descriptorSets);
-        HdriSkyPass hdriPass = HdriSkyPass.create(device, 0L, memoryOps, descriptorSets);
-        SkyPassSelector selector = new SkyPassSelector(backgroundPass, hdriPass);
-        StarFieldRenderer starRenderer = StarFieldRenderer.create(device, 0L, memoryOps);
-        MoonBillboardRenderer moonRenderer = MoonBillboardRenderer.create(device, 0L, memoryOps, 0L, 0L);
-        starRenderer.uploadCatalog(new StarCatalog(9100), 0L);
-        return new VulkanSkyService(
-                luts,
-                TransmittanceLutBaker.create(device, memoryOps, luts),
-                MultiScatteringLutBaker.create(device, memoryOps, luts),
-                SkyViewLutUpdater.create(device, memoryOps, luts),
-                AerialPerspectiveLutUpdater.create(device, memoryOps, luts),
-                new SkyLutCache(),
-                TimeOfDayScheduler.builder()
-                        .startJulianDate(config.startJulianDate())
-                        .timeZone(config.timeZoneHours())
-                        .timeMultiplier(config.timeMultiplier())
-                        .build(),
-                backgroundPass,
-                hdriPass,
-                selector,
-                starRenderer,
-                moonRenderer,
-                new LatLon(config.latitudeDegrees(), config.longitudeDegrees()),
-                config,
-                gpuBackendAdapter);
+        try {
+            var descriptorSets = org.dynamisengine.sky.vulkan.descriptor.SkyDescriptorSets.create(luts);
+            SkyBackgroundPass backgroundPass = SkyBackgroundPass.create(device, 0L, luts, descriptorSets);
+            HdriSkyPass hdriPass = HdriSkyPass.create(device, 0L, memoryOps, descriptorSets);
+            SkyPassSelector selector = new SkyPassSelector(backgroundPass, hdriPass);
+            StarFieldRenderer starRenderer = StarFieldRenderer.create(device, 0L, memoryOps);
+            MoonBillboardRenderer moonRenderer = MoonBillboardRenderer.create(device, 0L, memoryOps, 0L, 0L);
+            starRenderer.uploadCatalog(new StarCatalog(9100), 0L);
+            return new VulkanSkyService(
+                    luts,
+                    TransmittanceLutBaker.create(device, memoryOps, luts),
+                    MultiScatteringLutBaker.create(device, memoryOps, luts),
+                    SkyViewLutUpdater.create(device, memoryOps, luts),
+                    AerialPerspectiveLutUpdater.create(device, memoryOps, luts),
+                    new SkyLutCache(),
+                    TimeOfDayScheduler.builder()
+                            .startJulianDate(config.startJulianDate())
+                            .timeZone(config.timeZoneHours())
+                            .timeMultiplier(config.timeMultiplier())
+                            .build(),
+                    backgroundPass,
+                    hdriPass,
+                    selector,
+                    starRenderer,
+                    moonRenderer,
+                    new LatLon(config.latitudeDegrees(), config.longitudeDegrees()),
+                    config,
+                    gpuBackendAdapter);
+        } catch (RuntimeException | Error failure) {
+            luts.destroy();
+            throw failure;
+        }
     }
 
     public void update(SkyFrameContext ctx) {
@@ -231,6 +236,8 @@ public final class VulkanSkyService implements SkyService {
         starFieldRenderer.record(commandBuffer, starUbo, starVisibility, frameIndex);
         moonBillboardRenderer.record(commandBuffer, moonState, sunState, viewProj, frameIndex);
     }
+
+    public org.dynamisengine.gpu.api.compute.GpuResourceLease retainForDraw() { return lutResources.retainForDraw(); }
 
     public void destroy() {
         starFieldRenderer.destroy();

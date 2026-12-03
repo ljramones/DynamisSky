@@ -9,4 +9,8 @@ public interface GpuMemoryOps {
     GpuImage3DAlloc createImage3D(int width, int height, int depth, int format);
 
     void destroyImage(long imageHandle, long memoryHandle);
+
+    default org.dynamisengine.gpu.api.compute.GpuResourceLease retainForDraw() {
+        return new org.dynamisengine.gpu.api.compute.GpuResourceLease();
+    }
 }

@@ -340,3 +340,9 @@ DynamisSky is part of the Dynamis engine library ecosystem:
 ## License
 
 See [LICENSE](LICENSE) for terms.
+
+## Vulkan LUT allocation
+
+Pass the renderer-owned `GpuDevice` to `VulkanSkyIntegration.create(device, renderPass, bindlessHeap, config)`. The four LUTs include a 32×32×32 RGBA16F aerial texture. Returned LUT handles are borrowed Vulkan image views suitable for descriptors in GENERAL layout. Retain a frame with `retainForDraw()` and close the lease on the owner thread after its fence signals.
+
+For an existing LWJGL renderer, register its graphics/compute queue once with `VulkanProvider.attachRenderer(queue, family)` before initializing the existing raw-handle bridge. Its logical and physical handles must match that registration. Submit the final frame on that queue before bridge shutdown. Sky depends on the upcoming DynamisGPU 1.16.0 API.

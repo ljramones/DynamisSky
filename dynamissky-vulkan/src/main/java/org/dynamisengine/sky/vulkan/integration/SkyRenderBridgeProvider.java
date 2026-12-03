@@ -3,9 +3,7 @@ package org.dynamisengine.sky.vulkan.integration;
 import org.dynamisengine.light.impl.common.sky.SkyRenderBridge;
 import org.dynamisengine.sky.api.state.SunState;
 import org.dynamisengine.sky.vulkan.SkyConfig;
-import org.dynamisengine.sky.vulkan.lut.GpuImage2DAlloc;
-import org.dynamisengine.sky.vulkan.lut.GpuImage3DAlloc;
-import org.dynamisengine.sky.vulkan.lut.GpuMemoryOps;
+import org.dynamisengine.gpu.vulkan.compute.VulkanProvider;
 import org.dynamisengine.vectrix.core.Matrix4f;
 
 /**
@@ -14,19 +12,20 @@ import org.dynamisengine.vectrix.core.Matrix4f;
 public final class SkyRenderBridgeProvider implements SkyRenderBridge {
 
     private VulkanSkyIntegration integration;
+    private org.dynamisengine.gpu.api.compute.GpuDevice renderer;
+    private boolean disabled;
 
     @Override
     public boolean initialize(InitContext context) {
+        if (integration != null) shutdown();
         try {
             SkyConfig config = SkyConfig.builder().build();
 
-            // Use the raw-handle create path. A stub GpuMemoryOps is provided;
-            // the real GPU memory allocation is handled by the VulkanSkyService
-            // once it receives the device handle.
-            GpuMemoryOps memoryOps = new StubGpuMemoryOps();
-            integration = VulkanSkyIntegration.create(
-                    context.deviceHandle(), context.renderPass(),
-                    memoryOps, context.descriptorPool(), config);
+            var device = VulkanProvider.rendererDevice(context.deviceHandle());
+            if (device.interop().nativeDevice().physicalDevice() != context.physicalDeviceHandle()) return false;
+            integration = VulkanSkyIntegration.create(device, context.renderPass(), context.descriptorPool(), config);
+            renderer = device;
+            disabled = false;
             return true;
         } catch (Throwable t) {
             integration = null;
@@ -37,15 +36,15 @@ public final class SkyRenderBridgeProvider implements SkyRenderBridge {
     @Override
     public void updateAndRecord(long commandBuffer, int frameIndex, float deltaTime,
                                 float[] invViewProjMatrix, float[] viewProjMatrix) {
-        if (integration == null) return;
+        if (integration == null || disabled) return;
 
         try {
             integration.updateDefaultCamera(commandBuffer, deltaTime, frameIndex);
             integration.recordBackground(commandBuffer, arrayToMatrix(invViewProjMatrix), frameIndex);
             integration.recordCelestial(commandBuffer, arrayToMatrix(viewProjMatrix), frameIndex);
         } catch (Throwable t) {
-            // Sky rendering failed — disable to avoid repeated crashes
-            integration = null;
+            // Keep the allocation owners until shutdown can retire the last submitted frame.
+            disabled = true;
         }
     }
 
@@ -76,7 +75,13 @@ public final class SkyRenderBridgeProvider implements SkyRenderBridge {
     @Override
     public void shutdown() {
         if (integration != null) {
+            // This raw-handle SPI has no frame-fence callback. The host has submitted its final draw
+            // on the shared queue before shutdown. A fence on a trailing submit covers that draw.
+            try (var encoder = renderer.encoder(); var tail = renderer.queue().submit(encoder)) {
+                if (!tail.await(java.time.Duration.ofSeconds(30))) throw new IllegalStateException("Sky renderer shutdown timed out");
+            }
             integration.destroy();
+            renderer = null;
             integration = null;
         }
     }
@@ -93,24 +98,4 @@ public final class SkyRenderBridgeProvider implements SkyRenderBridge {
         );
     }
 
-    /**
-     * Stub GPU memory ops for SPI bootstrap. The sky service manages its own
-     * memory lifecycle once initialized with the device handle.
-     */
-    private static final class StubGpuMemoryOps implements GpuMemoryOps {
-        @Override
-        public GpuImage2DAlloc createImage2D(int width, int height, int format) {
-            throw new UnsupportedOperationException("SPI bridge does not allocate GPU images directly");
-        }
-
-        @Override
-        public GpuImage3DAlloc createImage3D(int width, int height, int depth, int format) {
-            throw new UnsupportedOperationException("SPI bridge does not allocate GPU images directly");
-        }
-
-        @Override
-        public void destroyImage(long imageHandle, long memoryHandle) {
-            // no-op
-        }
-    }
 }

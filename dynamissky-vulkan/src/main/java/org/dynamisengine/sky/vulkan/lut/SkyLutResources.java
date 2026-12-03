@@ -27,33 +27,49 @@ public final class SkyLutResources {
 
     public static SkyLutResources create(GpuMemoryOps memoryOps) {
         SkyLutResources resources = new SkyLutResources(memoryOps);
-        resources.transmittanceAlloc = memoryOps.createImage2D(256, 64, VK_FORMAT_R16G16B16A16_SFLOAT);
-        resources.multiScatteringAlloc = memoryOps.createImage2D(32, 32, VK_FORMAT_R16G16B16A16_SFLOAT);
-        resources.skyViewAlloc = memoryOps.createImage2D(192, 108, VK_FORMAT_R16G16B16A16_SFLOAT);
-        resources.aerialAlloc = memoryOps.createImage3D(32, 32, 32, VK_FORMAT_R16G16B16A16_SFLOAT);
+        try {
+            resources.transmittanceAlloc = memoryOps.createImage2D(256, 64, VK_FORMAT_R16G16B16A16_SFLOAT);
+            resources.multiScatteringAlloc = memoryOps.createImage2D(32, 32, VK_FORMAT_R16G16B16A16_SFLOAT);
+            resources.skyViewAlloc = memoryOps.createImage2D(192, 108, VK_FORMAT_R16G16B16A16_SFLOAT);
+            resources.aerialAlloc = memoryOps.createImage3D(32, 32, 32, VK_FORMAT_R16G16B16A16_SFLOAT);
 
-        resources.transmittanceLut = resources.transmittanceAlloc.image();
-        resources.multiScatteringLut = resources.multiScatteringAlloc.image();
-        resources.skyViewLut = resources.skyViewAlloc.image();
-        resources.aerialPerspectiveLut = resources.aerialAlloc.image();
-        return resources;
+            resources.transmittanceLut = resources.transmittanceAlloc.image();
+            resources.multiScatteringLut = resources.multiScatteringAlloc.image();
+            resources.skyViewLut = resources.skyViewAlloc.image();
+            resources.aerialPerspectiveLut = resources.aerialAlloc.image();
+            return resources;
+        } catch (RuntimeException | Error failure) {
+            resources.destroy();
+            throw failure;
+        }
     }
 
+    public org.dynamisengine.gpu.api.compute.GpuResourceLease retainForDraw() { return memoryOps.retainForDraw(); }
+
     public void destroy() {
-        if (transmittanceAlloc != null) {
-            memoryOps.destroyImage(transmittanceLut.handle(), transmittanceAlloc.memoryHandle());
-            SkyLutReadbackRegistry.clear(transmittanceLut.handle());
-        }
-        if (multiScatteringAlloc != null) {
-            memoryOps.destroyImage(multiScatteringLut.handle(), multiScatteringAlloc.memoryHandle());
-            SkyLutReadbackRegistry.clear(multiScatteringLut.handle());
+        if (aerialAlloc != null) {
+            long handle = aerialAlloc.image().handle();
+            memoryOps.destroyImage(handle, aerialAlloc.memoryHandle());
+            SkyLutReadbackRegistry.clear(handle);
+            aerialAlloc = null;
         }
         if (skyViewAlloc != null) {
-            memoryOps.destroyImage(skyViewLut.handle(), skyViewAlloc.memoryHandle());
-            SkyLutReadbackRegistry.clear(skyViewLut.handle());
+            long handle = skyViewAlloc.image().handle();
+            memoryOps.destroyImage(handle, skyViewAlloc.memoryHandle());
+            SkyLutReadbackRegistry.clear(handle);
+            skyViewAlloc = null;
         }
-        if (aerialAlloc != null) {
-            memoryOps.destroyImage(aerialPerspectiveLut.handle(), aerialAlloc.memoryHandle());
+        if (multiScatteringAlloc != null) {
+            long handle = multiScatteringAlloc.image().handle();
+            memoryOps.destroyImage(handle, multiScatteringAlloc.memoryHandle());
+            SkyLutReadbackRegistry.clear(handle);
+            multiScatteringAlloc = null;
+        }
+        if (transmittanceAlloc != null) {
+            long handle = transmittanceAlloc.image().handle();
+            memoryOps.destroyImage(handle, transmittanceAlloc.memoryHandle());
+            SkyLutReadbackRegistry.clear(handle);
+            transmittanceAlloc = null;
         }
     }
 
