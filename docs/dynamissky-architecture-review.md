@@ -17,7 +17,7 @@ Grounded structure:
 
 - `dynamissky-api` exposes descriptor/state/service contracts (`SkyService`, `SkyDescriptor`, `SunState`, `MoonState`, `TimeOfDayState`, `WeatherState`, `SkyGpuResources`).
 - `dynamissky-core` owns sky models, solar/time math, scheduler, color/stars utilities.
-- `dynamissky-vulkan` owns LUT compute/render backends and integration adapters for LightEngine-facing consumption.
+- `dynamissky-vulkan` owns LUT compute/render backends and the renderer-facing integration API.
 
 ## Strict Ownership Statement
 
@@ -47,10 +47,11 @@ DynamisSky must **not** own:
 ### Allowed dependencies for DynamisSky
 
 - `DynamisGPU` as execution substrate dependency for sky backend implementation.
-- `DynamisLightEngine` through integration-facing adapters and host orchestration seams.
 - math/foundation libraries (`vectrix`) and internal core model utilities.
 
 ### Forbidden dependencies for DynamisSky
+
+- Renderer hosts, including DynamisLightEngine. Each host owns its adapter to Sky.
 
 - Dependence on WorldEngine internals for world authority/state orchestration.
 - Dependence on SceneGraph internals for scene ownership.

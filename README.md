@@ -28,7 +28,7 @@ The physically-based atmosphere implementation follows Bruneton et al. (2008) wi
 - **HDRI skybox fallback** — equirectangular, rotatable, for interiors or stylized scenes
 - **Aerial perspective** — 32×32×32 volume LUT applied in post-process for atmospheric haze on distant geometry
 - **WeatherState descriptor** — wind speed/direction, rain/snow intensity, fog density, cloud coverage — consumed by DynamisVFX and DynamisTerrain
-- **DynamicLightEngine integration** — sun state drives directional light color and intensity automatically at dusk/dawn
+- **Directional lighting** — renderers read sun direction, color and intensity from Sky as time advances
 
 ### 0.2.0 — Volumetric Clouds *(planned)*
 - Ray-marched volumetric cloud layers, weather-driven density via FastNoise curl
@@ -42,25 +42,23 @@ The physically-based atmosphere implementation follows Bruneton et al. (2008) wi
 
 ## Architecture
 
-```
-Vectrix  ·  FastNoiseLiteNouveau  ·  AT-HYG catalog
-                    ↓
-            DynamisGPU 1.0.1
-                    ↓
-           DynamisSky 0.1.0
-          ↙         ↓         ↘
-  DynamisVFX  DynamisTerrain  DynamicLightEngine
-```
+The pipeline has two outputs. A host can consume atmospheric state on the CPU and can also use Sky’s Vulkan passes for rendering.
 
-DynamisSky has no dependency on its consumers. The dependency arrows point inward.
+| Stage | Inputs | Outputs |
+|---|---|---|
+| Sky simulation | Atmosphere settings, location, time and weather | Sun, moon, time-of-day and weather state for downstream systems |
+| Sky Vulkan rendering | Sky state, camera and a renderer-owned DynamisGPU device | Atmosphere LUT views and background and celestial draws recorded into the host command buffer |
+| Host renderer | Sky draw commands, LUT views and lighting state | A submitted frame and a completion fence for releasing its resources |
+
+The renderer owns frame scheduling and its adapter to Sky. The Sky API can supply state to other systems independently of the Vulkan stage.
 
 ### Module Structure
 
 | Module | Artifact ID | Dependencies | Purpose |
 |--------|-------------|--------------|---------|
 | API    | `dynamissky-api`    | none | Interfaces, descriptors, value types. Safe for all consumers. |
-| Core   | `dynamissky-core`   | api · Vectrix · FastNoise | CPU sky models, sun math, time-of-day, descriptor builders. |
-| Vulkan | `dynamissky-vulkan` | core · DynamisGPU | LUT compute, sky view pass, star field, moon, HDRI, DLE adapters. |
+| Core   | `dynamissky-core`   | api · Vectrix | CPU sky models, sun math, time-of-day, descriptor builders. |
+| Vulkan | `dynamissky-vulkan` | core · DynamisGPU | LUT compute, sky view pass, star field, moon, HDRI, renderer integration. |
 | Test   | `dynamissky-test`   | api | MockSkyService, deterministic harness, assertion helpers. |
 | Bench  | `dynamissky-bench`  | vulkan · test · JMH 1.37 | LUT bake throughput, sky view cost, star field buffer build. |
 
@@ -105,8 +103,8 @@ Per-frame GPU cost at 1080p: **~0.3ms** (SkyView + AerialPerspective dispatches 
 
 ```java
 VulkanSkyIntegration skyIntegration = VulkanSkyIntegration.create(
-    device,
-    memoryOps,
+    rendererDevice,
+    renderPass,
     bindlessHeap,
     SkyConfig.builder()
         .model(SkyModelType.BRUNETON)
@@ -121,15 +119,13 @@ VulkanSkyIntegration skyIntegration = VulkanSkyIntegration.create(
 
 ```java
 // Before shadow pass — updates sky view LUT and sun state
-skyIntegration.update(SkyFrameContext.of(commandBuffer, camera, frameIndex, deltaTime));
+skyIntegration.update(commandBuffer, camera, deltaTime, frameIndex);
 
-// Read sun state for directional light
 SunState sun = skyIntegration.getSunState();
-frameUniforms.setSunDirection(sun.direction());
-frameUniforms.setSunColor(sun.color().mul(sun.intensity()));
+WeatherState weather = skyIntegration.getWeather();
 
-// Read weather for VFX / terrain
-vfxService.setWeatherSource(skyIntegration);
+skyIntegration.recordBackground(commandBuffer, inverseViewProjection, frameIndex);
+skyIntegration.recordCelestial(commandBuffer, viewProjection, frameIndex);
 ```
 
 ### Author a Sky
@@ -231,15 +227,15 @@ vfxService.setWeatherSource(skyIntegration);
 
 ---
 
-## DynamicLightEngine Integration Points
+## Renderer integration points
 
-| DLE Pass | DynamisSky Input | Effect |
+| Host pass | DynamisSky Input | Effect |
 |----------|-----------------|--------|
-| `VulkanFrameUniforms` | `SunState.direction()`, `.color()`, `.intensity()` | Directional light tracks sun automatically at dusk/dawn |
-| `VulkanShadowPassRecorder` | `SunState.direction()` | Shadow map projection tracks sun |
-| `VulkanMainPassRecorderCore` | `SkyGpuResources` (all LUTs) | Sky background draw + aerial perspective |
-| `VulkanLightClusterBuilder` | `TimeOfDayState.ambientIntensity()`, `.colorTemperature()` | Ambient light driven by time of day |
-| `VulkanPostProcessPass` | `SkyGpuResources.aerialLut()` | Atmospheric haze on distant geometry |
+| Frame uniforms | `SunState.direction()`, `.color()`, `.intensity()` | Directional light tracks sun automatically at dusk/dawn |
+| Shadow pass | `SunState.direction()` | Shadow map projection tracks sun |
+| Main pass | `SkyGpuResources` (all LUTs) | Sky background draw + aerial perspective |
+| Ambient lighting | `TimeOfDayState.ambientIntensity()`, `.colorTemperatureKelvin()` | Ambient light driven by time of day |
+| Post-processing | `SkyGpuResources.aerialPerspectiveLut()` | Atmospheric haze on distant geometry |
 
 ---
 
@@ -311,8 +307,8 @@ MVK_DEBUG_REPORT_LEVEL=2                  # recommended during testing
 | Java | 21+ |
 | Vulkan | 1.2+ |
 | LWJGL | 3.4.1 |
-| DynamisGPU | 1.0.1 |
-| Vectrix | 1.10.9 |
+| DynamisGPU | 1.16.0 |
+| Vectrix | 2.0.0 |
 | MoltenVK (macOS) | 1.2.0+ |
 
 ---
@@ -323,11 +319,11 @@ DynamisSky is part of the Dynamis engine library ecosystem:
 
 | Library | Status | Role |
 |---------|--------|------|
-| Vectrix | 1.10.9 | Math — vectors, matrices, quaternions, curves |
-| MeshForge | 1.1.0 | Mesh loading — glTF/GLB, morph targets |
+| Vectrix | 2.0.0 | Math — vectors, matrices, quaternions, curves |
+| MeshForge | 1.2.0 | Mesh loading — glTF/GLB, morph targets |
 | DynamisCollision | 1.1.0 | Collision detection |
 | Animis | 1.0.0 | Skeletal animation — V1-V3, motion matching |
-| DynamisGPU | 1.0.1 | GPU plumbing — bindless heap, staging, indirect |
+| DynamisGPU | 1.16.0 | GPU plumbing — bindless heap, staging, indirect |
 | DynamisVFX | 0.1.0 | VFX — particle simulation, 5 renderer variants |
 | **DynamisSky** | **0.1.0** | **Sky, atmosphere, celestial — this library** |
 | DynamisTerrain | planned | Terrain — heightmap, LOD, splatmap |
@@ -345,4 +341,4 @@ See [LICENSE](LICENSE) for terms.
 
 Pass the renderer-owned `GpuDevice` to `VulkanSkyIntegration.create(device, renderPass, bindlessHeap, config)`. The four LUTs include a 32×32×32 RGBA16F aerial texture. Returned LUT handles are borrowed Vulkan image views suitable for descriptors in GENERAL layout. Retain a frame with `retainForDraw()` and close the lease on the owner thread after its fence signals.
 
-For an existing LWJGL renderer, register its graphics/compute queue once with `VulkanProvider.attachRenderer(queue, family)` before initializing the existing raw-handle bridge. Its logical and physical handles must match that registration. Submit the final frame on that queue before bridge shutdown. Sky depends on the upcoming DynamisGPU 1.16.0 API.
+An LWJGL host can obtain the shared device from `VulkanProvider.attachRenderer(queue, family)` and pass it to `VulkanSkyIntegration.create`. Hosts migrating from LightEngine’s `SkyRenderBridge` service should call `update`, `recordBackground` and `recordCelestial` in that order, then release each frame lease after its completion fence signals.
