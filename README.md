@@ -42,12 +42,12 @@ The physically-based atmosphere implementation follows Bruneton et al. (2008) wi
 
 ## Architecture
 
-The pipeline has two outputs. A host can consume atmospheric state on the CPU and can also use Sky’s Vulkan passes for rendering.
+The pipeline has two outputs. A host can consume atmospheric state on the CPU and allocate GPU lookup tables on a renderer-owned Vulkan device. The table distinguishes GPU resources from the passes still under development.
 
 | Stage | Inputs | Outputs |
 |---|---|---|
 | Sky simulation | Atmosphere settings, location, time and weather | Sun, moon, time-of-day and weather state for downstream systems |
-| Sky Vulkan rendering | Sky state, camera and a renderer-owned DynamisGPU device | Atmosphere LUT views and background and celestial draws recorded into the host command buffer |
+| Sky Vulkan rendering | Sky state, camera and a renderer-owned DynamisGPU device | Atmosphere LUT views and pass entry points. Background draw recording and several LUT bakes currently use scaffold implementations. |
 | Host renderer | Sky draw commands, LUT views and lighting state | A submitted frame and a completion fence for releasing its resources |
 
 The renderer owns frame scheduling and its adapter to Sky. The Sky API can supply state to other systems independently of the Vulkan stage.

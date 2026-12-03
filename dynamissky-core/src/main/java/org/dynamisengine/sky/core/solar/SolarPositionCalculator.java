@@ -1,5 +1,8 @@
 package org.dynamisengine.sky.core.solar;
 
+import static org.dynamisengine.vectrix.core.Math.toDegrees;
+import static org.dynamisengine.vectrix.core.Math.toRadians;
+
 /**
  * NOAA-style solar position calculator.
  */
@@ -74,14 +77,6 @@ public final class SolarPositionCalculator {
         }
 
         return new SolarPosition(normalizeDegrees(azimuth), altitude);
-    }
-
-    private static double toRadians(double degrees) {
-        return java.lang.Math.toRadians(degrees);
-    }
-
-    private static double toDegrees(double radians) {
-        return java.lang.Math.toDegrees(radians);
     }
 
     private static double normalizeDegrees(double degrees) {
