@@ -19,7 +19,7 @@ import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.dynamisengine.vectrix.core.Matrix4f;
 
 /**
- * DLE-facing sky integration facade.
+ * Records sky updates and draws for a host renderer.
  */
 public final class VulkanSkyIntegration {
     private final VulkanSkyService skyService;
@@ -45,7 +45,7 @@ public final class VulkanSkyIntegration {
     }
 
     /**
-     * Convenience creation path for LightEngine runtime bridges that should avoid direct LUT class coupling.
+     * Creates the integration from a renderer’s LWJGL device handles.
      */
     public static VulkanSkyIntegration createWithLwjglDevices(VkDevice device,
                                                                VkPhysicalDevice physicalDevice,
@@ -67,7 +67,7 @@ public final class VulkanSkyIntegration {
     }
 
     /**
-     * LightEngine compatibility helper that keeps camera construction inside sky integration boundaries.
+     * Updates the sky using its default camera.
      */
     public void updateDefaultCamera(long commandBuffer,
                                     float deltaSeconds,

@@ -5,7 +5,7 @@ import org.dynamisengine.vectrix.core.Matrix4f;
 import org.dynamisengine.vectrix.core.Vector3f;
 
 /**
- * Converts SunState to DLE directional light data.
+ * Converts SunState to renderer directional light data.
  */
 public final class VulkanSkySunLightAdapter {
     private VulkanSkySunLightAdapter() {
