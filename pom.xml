@@ -26,7 +26,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!-- Ecosystem versions -->
-    <vectrix.version>2.0.0</vectrix.version>
+    <vectrix.version>4.1.0</vectrix.version>
     <dynamisgpu.version>1.16.0</dynamisgpu.version>
 
     <!-- LWJGL -->
@@ -68,7 +68,12 @@
       <!-- Ecosystem -->
       <dependency>
         <groupId>org.dynamisengine</groupId>
-        <artifactId>vectrix</artifactId>
+        <artifactId>vectrix-core</artifactId>
+        <version>${vectrix.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.dynamisengine</groupId>
+        <artifactId>vectrix-render</artifactId>
         <version>${vectrix.version}</version>
       </dependency>
       <dependency>
