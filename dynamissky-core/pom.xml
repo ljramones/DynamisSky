@@ -20,7 +20,11 @@
     </dependency>
     <dependency>
       <groupId>org.dynamisengine</groupId>
-      <artifactId>vectrix</artifactId>
+      <artifactId>vectrix-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.dynamisengine</groupId>
+      <artifactId>vectrix-render</artifactId>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

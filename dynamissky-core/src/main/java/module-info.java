@@ -1,6 +1,7 @@
 module org.dynamisengine.sky.core {
     requires org.dynamisengine.sky.api;
     requires org.dynamisengine.vectrix;
+    requires org.dynamisengine.vectrix.render;
 
     exports org.dynamisengine.sky.core;
     exports org.dynamisengine.sky.core.solar;

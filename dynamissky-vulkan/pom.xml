@@ -15,6 +15,10 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.dynamisengine</groupId>
+      <artifactId>vectrix-render</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.dynamisengine.sky</groupId>
       <artifactId>dynamissky-core</artifactId>
     </dependency>

@@ -4,6 +4,7 @@ module org.dynamisengine.sky.bench {
     requires org.dynamisengine.sky.vulkan;
     requires org.dynamisengine.sky.test;
     requires org.dynamisengine.vectrix;
+    requires org.dynamisengine.vectrix.render;
     requires jmh.core;
 
     exports org.dynamisengine.sky.bench;
