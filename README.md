@@ -307,7 +307,7 @@ MVK_DEBUG_REPORT_LEVEL=2                  # recommended during testing
 | Java | 21+ |
 | Vulkan | 1.2+ |
 | LWJGL | 3.4.1 |
-| DynamisGPU | 1.16.0 |
+| DynamisGPU | 1.17.0 |
 | Vectrix | 2.0.0 |
 | MoltenVK (macOS) | 1.2.0+ |
 
@@ -323,7 +323,7 @@ DynamisSky is part of the Dynamis engine library ecosystem:
 | MeshForge | 1.2.0 | Mesh loading — glTF/GLB, morph targets |
 | DynamisCollision | 1.1.0 | Collision detection |
 | Animis | 1.0.0 | Skeletal animation — V1-V3, motion matching |
-| DynamisGPU | 1.16.0 | GPU plumbing — bindless heap, staging, indirect |
+| DynamisGPU | 1.17.0 | GPU plumbing — bindless heap, staging, indirect |
 | DynamisVFX | 0.1.0 | VFX — particle simulation, 5 renderer variants |
 | **DynamisSky** | **0.1.0** | **Sky, atmosphere, celestial — this library** |
 | DynamisTerrain | planned | Terrain — heightmap, LOD, splatmap |
